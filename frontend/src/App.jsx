@@ -12,6 +12,8 @@ import MapView from './components/MapView';
 import ComparisonCards from './components/ComparisonCards';
 import ExposureChart from './components/ExposureChart';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 const FALLBACK_LANDMARKS = [
   { id: 'atakum_sahil', name: 'Atakum Sahil (Çobanlı İskelesi)', district: 'Atakum', lat: 41.3395, lon: 36.265 },
   { id: 'kurupelit_marina', name: 'Kurupelit Marina', district: 'Atakum', lat: 41.3755, lon: 36.2245 },
@@ -62,7 +64,7 @@ export default function App() {
 
   // Başlangıçta popüler Samsun noktalarını yükle
   useEffect(() => {
-    fetch('/api/landmarks')
+    fetch(`${API_BASE}/api/landmarks`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.landmarks?.length) {
@@ -76,8 +78,8 @@ export default function App() {
   const fetchEnvironment = useCallback(async () => {
     try {
       const [weatherRes, trafficRes] = await Promise.all([
-        fetch(`/api/weather?scenario=${encodeURIComponent(scenario)}`),
-        fetch(`/api/traffic-layer?scenario=${encodeURIComponent(scenario)}`),
+        fetch(`${API_BASE}/api/weather?scenario=${encodeURIComponent(scenario)}`),
+        fetch(`${API_BASE}/api/traffic-layer?scenario=${encodeURIComponent(scenario)}`),
       ]);
       if (!weatherRes.ok || !trafficRes.ok) {
         throw new Error('Backend veri servisine erişilemedi.');
@@ -102,7 +104,7 @@ export default function App() {
   const fetchRoutes = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/route', {
+      const res = await fetch(`${API_BASE}/api/route`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

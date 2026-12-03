@@ -1,0 +1,18 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+  environment = { NODE_VERSION = "20", VITE_API_BASE_URL = "https://aeroroute-samsun-api.onrender.com" }
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://aeroroute-samsun-api.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
