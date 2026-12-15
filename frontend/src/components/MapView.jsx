@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
   MapContainer,
@@ -10,30 +10,50 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet';
-import { Crosshair, X } from 'lucide-react';
+import { Crosshair, Hand, MapPin, Navigation, X } from 'lucide-react';
 
 const SAMSUN_CENTER = [41.314, 36.305];
 
 function createEndpointIcon(letter, bgColor, glowColor) {
   return L.divIcon({
     className: 'custom-endpoint-icon',
-    iconSize: [32, 32],
-    iconAnchor: [16, 16],
+    iconSize: [38, 38],
+    iconAnchor: [19, 19],
     html: `
       <div style="
-        width: 30px;
-        height: 30px;
+        width: 36px;
+        height: 36px;
         border-radius: 9999px;
         background: ${bgColor};
-        border: 2.5px solid #050912;
-        box-shadow: 0 0 16px ${glowColor}, 0 4px 10px rgba(0,0,0,0.65);
+        border: 3px solid #050912;
+        box-shadow: 0 0 18px ${glowColor}, 0 4px 12px rgba(0,0,0,0.75);
         color: #050912;
-        font-weight: 800;
-        font-size: 13px;
+        font-weight: 900;
+        font-size: 14px;
         display: flex;
         align-items: center;
         justify-content: center;
+        cursor: grab;
+        touch-action: none;
       ">${letter}</div>
+    `,
+  });
+}
+
+function createTempPinIcon() {
+  return L.divIcon({
+    className: 'custom-temp-pin',
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    html: `
+      <div style="
+        width: 24px;
+        height: 24px;
+        border-radius: 9999px;
+        background: #38bdf8;
+        border: 3px solid #050912;
+        box-shadow: 0 0 16px rgba(56,189,248,0.85);
+      "></div>
     `,
   });
 }
@@ -74,31 +94,46 @@ function createStationIcon(station) {
 
 function MapBoundsFitter({ routes, startPoint, endPoint }) {
   const map = useMap();
+  const prevKeyRef = useRef('');
 
   useEffect(() => {
+    const key = `${startPoint?.lat?.toFixed(4)},${startPoint?.lon?.toFixed(4)}->${endPoint?.lat?.toFixed(4)},${endPoint?.lon?.toFixed(4)}`;
+    if (key === prevKeyRef.current) return;
+
     const pts = [];
     if (routes && routes.length > 0) {
       routes.forEach((r) => {
-        r.coordinates.forEach((c) => pts.push(c));
+        if (r.coordinates?.length) {
+          // Fit bounds smoothly using sampled vertices for speed
+          const step = Math.max(1, Math.floor(r.coordinates.length / 40));
+          for (let i = 0; i < r.coordinates.length; i += step) {
+            pts.push(r.coordinates[i]);
+          }
+          pts.push(r.coordinates[r.coordinates.length - 1]);
+        }
       });
     } else {
       if (startPoint) pts.push([startPoint.lat, startPoint.lon]);
       if (endPoint) pts.push([endPoint.lat, endPoint.lon]);
     }
     if (pts.length >= 2) {
+      prevKeyRef.current = key;
       const bounds = L.latLngBounds(pts);
-      map.fitBounds(bounds, { padding: [46, 46], maxZoom: 14 });
+      map.fitBounds(bounds, { padding: [54, 54], maxZoom: 15 });
     }
   }, [routes, startPoint?.lat, startPoint?.lon, endPoint?.lat, endPoint?.lon, map]);
 
   return null;
 }
 
-function MapClickHandler({ pickMode, onMapPick }) {
+function MapClickHandler({ pickMode, onDirectPick, onOpenActionPopup }) {
   useMapEvents({
     click(e) {
+      const { lat, lng } = e.latlng;
       if (pickMode) {
-        onMapPick(pickMode, e.latlng.lat, e.latlng.lng);
+        onDirectPick(pickMode, lat, lng);
+      } else {
+        onOpenActionPopup(lat, lng);
       }
     },
   });
@@ -114,14 +149,53 @@ export default function MapView({
   startPoint,
   endPoint,
   pickMode,
-  onCancelPickMode,
+  onSetPickMode,
   onMapPick,
+  onResolveLabel,
   showTraffic,
   showStations,
   showSegmentRisk,
+  routingEngineLabel,
 }) {
-  const startIcon = useMemo(() => createEndpointIcon('A', '#10b981', 'rgba(16,185,129,0.75)'), []);
-  const endIcon = useMemo(() => createEndpointIcon('B', '#f43f5e', 'rgba(244,63,94,0.75)'), []);
+  const startIcon = useMemo(() => createEndpointIcon('A', '#10b981', 'rgba(16,185,129,0.8)'), []);
+  const endIcon = useMemo(() => createEndpointIcon('B', '#f43f5e', 'rgba(244,63,94,0.8)'), []);
+  const tempPinIcon = useMemo(() => createTempPinIcon(), []);
+
+  // Haritaya doğrudan tıklayınca/dokununca açılan hızlı "A Yap / B Yap" seçim noktası
+  const [clickedSpot, setClickedSpot] = useState(null);
+  const clickedMarkerRef = useRef(null);
+
+  useEffect(() => {
+    if (clickedSpot && clickedMarkerRef.current) {
+      clickedMarkerRef.current.openPopup();
+    }
+  }, [clickedSpot]);
+
+  const handleOpenActionPopup = async (lat, lon) => {
+    setClickedSpot({
+      lat,
+      lon,
+      label: 'Konum çözümleniyor...',
+    });
+    const resolved = await onResolveLabel(lat, lon);
+    setClickedSpot((prev) =>
+      prev && Math.abs(prev.lat - lat) < 1e-6 && Math.abs(prev.lon - lon) < 1e-6
+        ? { ...prev, label: resolved }
+        : prev
+    );
+  };
+
+  const handleDirectPick = (which, lat, lon) => {
+    setClickedSpot(null);
+    onMapPick(which, lat, lon, which === 'start' ? 'end' : null);
+  };
+
+  const handleChooseFromPopup = (which) => {
+    if (!clickedSpot) return;
+    const { lat, lon, label } = clickedSpot;
+    setClickedSpot(null);
+    onMapPick(which, lat, lon, null, label);
+  };
 
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) || routes[2] || routes[0];
 
@@ -132,6 +206,7 @@ export default function MapView({
         zoom={12}
         className="w-full h-full z-0"
         zoomControl={true}
+        tap={true}
       >
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -140,39 +215,48 @@ export default function MapView({
         />
 
         <MapBoundsFitter routes={routes} startPoint={startPoint} endPoint={endPoint} />
-        <MapClickHandler pickMode={pickMode} onMapPick={onMapPick} />
+        <MapClickHandler
+          pickMode={pickMode}
+          onDirectPick={handleDirectPick}
+          onOpenActionPopup={handleOpenActionPopup}
+        />
 
-        {/* Trafik Yoğunluğu Katmanı */}
+        {/* Trafik Yoğunluğu Katmanı (Gerçek Cadde Geometrisi) */}
         {showTraffic &&
           trafficSegments.map((seg, idx) => (
             <Polyline
               key={`traffic-${idx}`}
-              positions={[seg.from, seg.to]}
+              positions={seg.coords || [seg.from, seg.to]}
               pathOptions={{
                 color: seg.color,
-                weight: seg.traffic_pct >= 72 ? 5 : 3,
-                opacity: 0.38,
+                weight: seg.traffic_pct >= 72 ? 5.5 : 3.5,
+                opacity: 0.42,
                 lineCap: 'round',
+                lineJoin: 'round',
               }}
             >
               <Tooltip sticky>
                 <div className="space-y-0.5">
                   <div className="font-semibold text-slate-100">{seg.road_name}</div>
                   <div className="text-[11px] text-slate-300">
-                    Trafik: <span style={{ color: seg.color }} className="font-semibold">{seg.traffic_pct}% ({seg.level})</span>
+                    Trafik:{' '}
+                    <span style={{ color: seg.color }} className="font-semibold">
+                      %{seg.traffic_pct} ({seg.level})
+                    </span>
                   </div>
-                  <div className="text-[11px] text-slate-400">Tahmini PM2.5: {seg.pm25_est} µg/m³</div>
+                  <div className="text-[11px] text-slate-400">
+                    Tahmini PM2.5: {seg.pm25_est} µg/m³
+                  </div>
                 </div>
               </Tooltip>
             </Polyline>
           ))}
 
-        {/* 3 Rota Alternatifi */}
+        {/* 3 Gerçek Cadde-Sokak Rota Alternatifi */}
         {routes.map((route) => {
           const isSelected = route.id === selectedRoute?.id;
           return (
             <React.Fragment key={route.id}>
-              {/* Glow alt katmanı (seçili veya en temiz rota için) */}
               {(isSelected || route.id === 'cleanest') && (
                 <Polyline
                   positions={route.coordinates}
@@ -186,17 +270,19 @@ export default function MapView({
                 />
               )}
 
-              {/* Ana rota çizgisi */}
               <Polyline
                 positions={route.coordinates}
                 eventHandlers={{
-                  click: () => onSelectRoute(route.id),
+                  click: (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    onSelectRoute(route.id);
+                  },
                 }}
                 pathOptions={{
                   color: route.color,
                   weight: isSelected ? 5 : 3.5,
-                  opacity: isSelected ? (showSegmentRisk ? 0.35 : 0.96) : 0.62,
-                  dashArray: route.dashed ? '9 8' : undefined,
+                  opacity: isSelected ? (showSegmentRisk ? 0.25 : 0.96) : 0.62,
+                  dashArray: route.dashed ? '10 8' : undefined,
                   lineCap: 'round',
                   lineJoin: 'round',
                 }}
@@ -211,7 +297,8 @@ export default function MapView({
                       {route.title}
                     </div>
                     <div className="text-[11px] text-slate-300">
-                      {route.distance_km} km • {route.duration_min} dk • Ort. PM2.5: {route.avg_pm25} µg/m³
+                      {route.distance_km} km • {route.duration_min} dk • Ort. PM2.5: {route.avg_pm25}{' '}
+                      µg/m³
                     </div>
                     <div className="text-[11px] text-emerald-400 font-semibold">
                       Solunan Yük: {route.inhaled_total_ug} µg
@@ -226,18 +313,19 @@ export default function MapView({
           );
         })}
 
-        {/* Seçili Rota Üzerinde Segment Bazlı Yerel Kirlilik Riski Renklendirmesi */}
+        {/* Seçili Rota Üzerinde Gerçek Sokak Adımı Bazlı Kirlilik Riski Renklendirmesi */}
         {showSegmentRisk &&
           selectedRoute &&
           selectedRoute.segments.map((seg, idx) => (
             <Polyline
               key={`risk-seg-${selectedRoute.id}-${idx}`}
-              positions={[seg.from, seg.to]}
+              positions={seg.coords || [seg.from, seg.to]}
               pathOptions={{
                 color: seg.risk_color,
                 weight: 5.5,
-                opacity: 0.95,
+                opacity: 0.96,
                 lineCap: 'round',
+                lineJoin: 'round',
               }}
             >
               <Tooltip sticky>
@@ -251,7 +339,8 @@ export default function MapView({
                     • PM2.5: {seg.pm25} µg/m³ • NO₂: {seg.no2} µg/m³
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Trafik: %{seg.traffic_pct} • Eğim: {seg.slope_pct > 0 ? `+${seg.slope_pct}%` : `${seg.slope_pct}%`}
+                    Trafik: %{seg.traffic_pct} • Eğim:{' '}
+                    {seg.slope_pct > 0 ? `+${seg.slope_pct}%` : `${seg.slope_pct}%`}
                   </div>
                 </div>
               </Tooltip>
@@ -261,11 +350,7 @@ export default function MapView({
         {/* Resmi Samsun Hava Kalitesi İstasyonları */}
         {showStations &&
           stations.map((st) => (
-            <Marker
-              key={st.id}
-              position={[st.lat, st.lon]}
-              icon={createStationIcon(st)}
-            >
+            <Marker key={st.id} position={[st.lat, st.lon]} icon={createStationIcon(st)}>
               <Popup minWidth={230}>
                 <div className="space-y-2.5 text-slate-100">
                   <div className="flex items-start justify-between gap-2 border-b border-slate-700/80 pb-2">
@@ -307,7 +392,9 @@ export default function MapView({
                   </div>
 
                   <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
-                    <span>Sıcaklık: {st.temperature}°C • Nem: %{st.humidity}</span>
+                    <span>
+                      Sıcaklık: {st.temperature}°C • Nem: %{st.humidity}
+                    </span>
                     <span style={{ color: st.color }} className="font-semibold">
                       {st.category}
                     </span>
@@ -317,45 +404,173 @@ export default function MapView({
             </Marker>
           ))}
 
-        {/* Başlangıç ve Varış İşaretçileri */}
+        {/* Haritaya Doğrudan Tıklanan/Dokunulan Nokta İçin Hızlı A / B Seçim Penceresi */}
+        {clickedSpot && (
+          <Marker
+            ref={clickedMarkerRef}
+            position={[clickedSpot.lat, clickedSpot.lon]}
+            icon={tempPinIcon}
+          >
+            <Popup
+              minWidth={230}
+              eventHandlers={{
+                remove: () => setClickedSpot(null),
+              }}
+            >
+              <div className="space-y-2.5 text-slate-100">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    Seçilen Harita Konumu
+                  </div>
+                  <div className="text-xs font-semibold text-white leading-snug">
+                    {clickedSpot.label}
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-mono">
+                    {clickedSpot.lat.toFixed(5)}, {clickedSpot.lon.toFixed(5)}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleChooseFromPopup('start')}
+                    className="w-full py-2 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/70 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                    Başlangıç (A) Yap
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleChooseFromPopup('end')}
+                    className="w-full py-2 px-3 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/70 text-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                    Varış (B) Yap
+                  </button>
+                </div>
+              </div>
+            </Popup>
+          </Marker>
+        )}
+
+        {/* Sürükle-Bırak (Draggable) Başlangıç (A) ve Varış (B) İşaretçileri */}
         {startPoint && (
-          <Marker position={[startPoint.lat, startPoint.lon]} icon={startIcon}>
-            <Tooltip direction="top" offset={[0, -14]}>
-              <span className="font-semibold text-emerald-300">Başlangıç:</span> {startPoint.name}
+          <Marker
+            position={[startPoint.lat, startPoint.lon]}
+            icon={startIcon}
+            draggable={true}
+            eventHandlers={{
+              dragend: (e) => {
+                const pos = e.target.getLatLng();
+                onMapPick('start', pos.lat, pos.lng, null);
+              },
+            }}
+          >
+            <Tooltip direction="top" offset={[0, -18]}>
+              <div className="text-xs">
+                <span className="font-bold text-emerald-300">Başlangıç (A):</span> {startPoint.name}
+                <div className="text-[10px] text-slate-400">Taşımak için sürükleyin</div>
+              </div>
             </Tooltip>
           </Marker>
         )}
         {endPoint && (
-          <Marker position={[endPoint.lat, endPoint.lon]} icon={endIcon}>
-            <Tooltip direction="top" offset={[0, -14]}>
-              <span className="font-semibold text-rose-300">Varış:</span> {endPoint.name}
+          <Marker
+            position={[endPoint.lat, endPoint.lon]}
+            icon={endIcon}
+            draggable={true}
+            eventHandlers={{
+              dragend: (e) => {
+                const pos = e.target.getLatLng();
+                onMapPick('end', pos.lat, pos.lng, null);
+              },
+            }}
+          >
+            <Tooltip direction="top" offset={[0, -18]}>
+              <div className="text-xs">
+                <span className="font-bold text-rose-300">Varış (B):</span> {endPoint.name}
+                <div className="text-[10px] text-slate-400">Taşımak için sürükleyin</div>
+              </div>
             </Tooltip>
           </Marker>
         )}
       </MapContainer>
 
-      {/* Haritadan Nokta Seçme Bilgilendirme Bandı */}
-      {pickMode && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2.5 bg-obsidian-900/95 border border-emerald-500/60 shadow-glowEmerald text-slate-100 px-4 py-2 rounded-full text-xs font-medium backdrop-blur-md">
-          <Crosshair className="w-4 h-4 text-emerald-400 animate-pulse" />
-          <span>
-            <strong>{pickMode === 'start' ? 'Başlangıç (A)' : 'Varış (B)'}</strong> noktası için haritaya tıklayın
-          </span>
+      {/* Üst Yüzen Etkileşimli Haritadan Seçim Araç Çubuğu (Fare & Dokunmatik) */}
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] flex flex-col items-center gap-1.5 max-w-[94%]">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 bg-obsidian-900/95 border border-slate-700/90 shadow-2xl px-2.5 py-1.5 rounded-2xl backdrop-blur-md">
           <button
             type="button"
-            onClick={onCancelPickMode}
-            className="ml-1 p-0.5 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white"
-            title="İptal"
+            onClick={() => {
+              setClickedSpot(null);
+              onSetPickMode(pickMode === 'start' ? null : 'start');
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+              pickMode === 'start'
+                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-glowEmerald'
+                : 'bg-obsidian-950/90 border-slate-700/80 text-slate-200 hover:border-emerald-500/60'
+            }`}
           >
-            <X className="w-3.5 h-3.5" />
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+            Başlangıç (A) Seç
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setClickedSpot(null);
+              onSetPickMode(pickMode === 'end' ? null : 'end');
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+              pickMode === 'end'
+                ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                : 'bg-obsidian-950/90 border-slate-700/80 text-slate-200 hover:border-rose-500/60'
+            }`}
+          >
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+            Varış (B) Seç
+          </button>
+
+          {pickMode ? (
+            <button
+              type="button"
+              onClick={() => onSetPickMode(null)}
+              className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+              title="Seçim modunu kapat"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : (
+            <span className="hidden md:flex items-center gap-1 text-[11px] text-slate-400 px-2">
+              <Hand className="w-3.5 h-3.5 text-sky-400" />
+              Haritaya tıkla / dokun veya A–B pinlerini sürükle
+            </span>
+          )}
         </div>
-      )}
+
+        {pickMode && (
+          <div className="flex items-center gap-2 bg-emerald-950/90 border border-emerald-500/60 text-emerald-100 px-3.5 py-1 rounded-full text-[11px] font-medium shadow-lg backdrop-blur-md">
+            <Crosshair className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+            {pickMode === 'start'
+              ? 'Başlangıç (A) için haritada bir cadde/sokak seçin (ardından otomatik B seçilir)'
+              : 'Varış (B) için haritada bir cadde/sokak seçin'}
+          </div>
+        )}
+      </div>
 
       {/* Harita Sol Alt Lejant */}
-      <div className="absolute bottom-3 left-3 z-[900] bg-obsidian-900/90 backdrop-blur-md border border-slate-800/90 rounded-xl px-3 py-2 text-[11px] space-y-1.5 shadow-xl pointer-events-auto">
-        <div className="font-semibold text-slate-300 text-[10px] uppercase tracking-wider">
-          Rota &amp; Kirlilik Göstergesi
+      <div className="absolute bottom-3 left-3 z-[900] bg-obsidian-900/92 backdrop-blur-md border border-slate-800/90 rounded-xl px-3 py-2 text-[11px] space-y-1.5 shadow-xl pointer-events-auto">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-semibold text-slate-300 text-[10px] uppercase tracking-wider">
+            Rota &amp; Kirlilik Göstergesi
+          </span>
+          {routingEngineLabel && (
+            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+              <Navigation className="w-2.5 h-2.5" />
+              Cadde–Sokak
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="flex items-center gap-1.5 text-slate-300">
@@ -373,11 +588,23 @@ export default function MapView({
         </div>
         {showSegmentRisk && (
           <div className="flex items-center gap-2 pt-1 border-t border-slate-800/80 text-[10px] text-slate-400">
-            <span>Segment AQI:</span>
-            <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />İyi</span>
-            <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-yellow-500 inline-block" />Orta</span>
-            <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-orange-500 inline-block" />Riskli</span>
-            <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-red-500 inline-block" />Yüksek</span>
+            <span>Sokak AQI:</span>
+            <span className="flex items-center gap-1">
+              <i className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+              İyi
+            </span>
+            <span className="flex items-center gap-1">
+              <i className="w-2 h-2 rounded-full bg-yellow-500 inline-block" />
+              Orta
+            </span>
+            <span className="flex items-center gap-1">
+              <i className="w-2 h-2 rounded-full bg-orange-500 inline-block" />
+              Riskli
+            </span>
+            <span className="flex items-center gap-1">
+              <i className="w-2 h-2 rounded-full bg-red-500 inline-block" />
+              Yüksek
+            </span>
           </div>
         )}
       </div>

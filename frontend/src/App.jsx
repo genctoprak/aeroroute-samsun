@@ -52,10 +52,11 @@ export default function App() {
   const [trafficSegments, setTrafficSegments] = useState([]);
 
   const [routes, setRoutes] = useState([]);
+  const [routingEngineLabel, setRoutingEngineLabel] = useState('');
   const [selectedRouteId, setSelectedRouteId] = useState('cleanest');
 
   const [pickMode, setPickMode] = useState(null);
-  const [showTraffic, setShowTraffic] = useState(true);
+  const [showTraffic, setShowTraffic] = useState(false);
   const [showStations, setShowStations] = useState(true);
   const [showSegmentRisk, setShowSegmentRisk] = useState(false);
 
@@ -120,6 +121,7 @@ export default function App() {
       if (!res.ok) throw new Error('Rota hesaplanamadı.');
       const data = await res.json();
       setRoutes(data.routes || []);
+      setRoutingEngineLabel(data.meta?.routing_engine || '');
       setError(null);
     } catch (err) {
       setError(err.message || 'Rota servisi hatası.');
@@ -161,10 +163,26 @@ export default function App() {
     setEndPoint(startPoint);
   };
 
-  const handleMapPick = (which, lat, lon) => {
+  const resolveCoordinateLabel = useCallback(async (lat, lon) => {
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.label) return data.label;
+      }
+    } catch {
+      // ignore fallback to coords
+    }
+    return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+  }, []);
+
+  const handleMapPick = async (which, lat, lon, nextPickMode = null, preResolvedLabel = null) => {
+    const initialName = preResolvedLabel || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
     const customPoint = {
       landmarkId: 'custom',
-      name: `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+      name: initialName,
       lat,
       lon,
       isCustom: true,
@@ -174,7 +192,24 @@ export default function App() {
     } else {
       setEndPoint(customPoint);
     }
-    setPickMode(null);
+    setPickMode(nextPickMode);
+
+    if (!preResolvedLabel) {
+      const resolved = await resolveCoordinateLabel(lat, lon);
+      if (which === 'start') {
+        setStartPoint((prev) =>
+          Math.abs(prev.lat - lat) < 1e-6 && Math.abs(prev.lon - lon) < 1e-6
+            ? { ...prev, name: resolved }
+            : prev
+        );
+      } else {
+        setEndPoint((prev) =>
+          Math.abs(prev.lat - lat) < 1e-6 && Math.abs(prev.lon - lon) < 1e-6
+            ? { ...prev, name: resolved }
+            : prev
+        );
+      }
+    }
   };
 
   const activeRoute = routes.find((r) => r.id === selectedRouteId) || routes[2] || routes[0];
@@ -310,11 +345,13 @@ export default function App() {
               startPoint={startPoint}
               endPoint={endPoint}
               pickMode={pickMode}
-              onCancelPickMode={() => setPickMode(null)}
+              onSetPickMode={setPickMode}
               onMapPick={handleMapPick}
+              onResolveLabel={resolveCoordinateLabel}
               showTraffic={showTraffic}
               showStations={showStations}
               showSegmentRisk={showSegmentRisk}
+              routingEngineLabel={routingEngineLabel}
             />
           </div>
 
