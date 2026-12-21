@@ -306,6 +306,55 @@ export default function App() {
         </div>
       </header>
 
+      {/* Mobil Sekme Çubuğu — Üstte, header altında (Netlify alt rozetiyle çakışmaz, <1024px) */}
+      <nav className="lg:hidden shrink-0 bg-obsidian-900/98 border-b border-slate-800/90 px-2.5 py-1.5 z-20">
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMobileTab('map')}
+            className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1.5 transition border ${
+              mobileTab === 'map'
+                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-sm'
+                : 'bg-obsidian-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <MapIcon className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-[11px] font-bold truncate">Harita</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileTab('controls')}
+            className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1.5 transition border ${
+              mobileTab === 'controls'
+                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-sm'
+                : 'bg-obsidian-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-[11px] font-bold truncate">Rota &amp; Ayar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileTab('report')}
+            className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1 transition border ${
+              mobileTab === 'report'
+                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-sm'
+                : 'bg-obsidian-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <HeartPulse className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-[11px] font-bold truncate">Karne</span>
+            {cleanestRoute?.exposure_reduction_pct > 0 && (
+              <span className="text-[9px] font-extrabold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 leading-none shrink-0">
+                -%{Math.round(cleanestRoute.exposure_reduction_pct)}
+              </span>
+            )}
+          </button>
+        </div>
+      </nav>
+
       {/* Hata Bildirimi */}
       {error && (
         <div className="bg-rose-950/80 border-b border-rose-500/50 px-4 py-2 text-xs text-rose-200 flex items-center justify-between shrink-0">
@@ -392,7 +441,7 @@ export default function App() {
           <section
             className={`${
               mobileTab === 'report'
-                ? 'flex-1 min-h-0 overflow-y-auto'
+                ? 'flex-1 min-h-0 overflow-y-auto pb-20'
                 : 'hidden lg:block lg:shrink-0 lg:max-h-[46vh] lg:overflow-y-auto'
             } bg-obsidian-900/95 border-t border-slate-800/90 p-3.5 space-y-3`}
           >
@@ -411,55 +460,6 @@ export default function App() {
           </section>
         </main>
       </div>
-
-      {/* Mobil Alt Gezinme Çubuğu (Yalnızca <1024px ekranlarda görünür) */}
-      <nav className="lg:hidden shrink-0 bg-obsidian-900/98 border-t border-slate-800/90 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] z-30">
-        <div className="grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            onClick={() => setMobileTab('map')}
-            className={`py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 transition border ${
-              mobileTab === 'map'
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <MapIcon className="w-4 h-4" />
-            <span className="text-[11px] font-bold">Harita</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileTab('controls')}
-            className={`py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 transition border ${
-              mobileTab === 'controls'
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span className="text-[11px] font-bold">Rota &amp; Ayarlar</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileTab('report')}
-            className={`relative py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 transition border ${
-              mobileTab === 'report'
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <HeartPulse className="w-4 h-4" />
-            <span className="text-[11px] font-bold">Sağlık Karnesi</span>
-            {cleanestRoute?.exposure_reduction_pct > 0 && (
-              <span className="absolute top-1 right-2 text-[9px] font-extrabold px-1.5 py-0.2 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">
-                -%{Math.round(cleanestRoute.exposure_reduction_pct)}
-              </span>
-            )}
-          </button>
-        </div>
-      </nav>
     </div>
   );
 }

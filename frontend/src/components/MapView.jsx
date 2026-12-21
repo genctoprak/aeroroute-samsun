@@ -593,77 +593,78 @@ export default function MapView({
         )}
       </div>
 
-      {/* Mobil Harita Alt Özet Kartı (Tek dokunuşla Sağlık Karnesine geçiş) */}
-      {cleanestRoute && onOpenReport && (
-        <button
-          type="button"
-          onClick={onOpenReport}
-          className="lg:hidden absolute bottom-16 right-2.5 z-[900] bg-obsidian-900/95 border border-emerald-500/50 rounded-xl px-3 py-2 shadow-xl backdrop-blur-md text-left active:scale-95 transition"
-        >
-          <div className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
-            En Temiz Rota
-          </div>
-          <div className="text-xs font-extrabold text-white flex items-center gap-1.5 mt-0.5">
-            <span>{cleanestRoute.distance_km} km</span>
-            <span className="text-slate-600">•</span>
-            <span>{cleanestRoute.duration_min} dk</span>
-            {cleanestRoute.exposure_reduction_pct > 0 && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-                -%{cleanestRoute.exposure_reduction_pct}
+      {/* Harita Sol Alt Lejant + Mobil Özet Kartı (Netlify alt-sağ rozetinden uzak konumlandırılır) */}
+      <div className="absolute bottom-[68px] left-2.5 lg:bottom-3 lg:left-3 z-[900] flex flex-col items-start gap-1.5 pointer-events-none">
+        {cleanestRoute && onOpenReport && (
+          <button
+            type="button"
+            onClick={onOpenReport}
+            className="lg:hidden pointer-events-auto bg-obsidian-900/95 border border-emerald-500/50 rounded-xl px-3 py-1.5 shadow-xl backdrop-blur-md text-left active:scale-95 transition"
+          >
+            <div className="text-[9px] font-bold text-emerald-400 uppercase tracking-wider">
+              En Temiz Rota • Karneyi Gör
+            </div>
+            <div className="text-xs font-extrabold text-white flex items-center gap-1.5 mt-0.5">
+              <span>{cleanestRoute.distance_km} km</span>
+              <span className="text-slate-600">•</span>
+              <span>{cleanestRoute.duration_min} dk</span>
+              {cleanestRoute.exposure_reduction_pct > 0 && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                  -%{cleanestRoute.exposure_reduction_pct}
+                </span>
+              )}
+            </div>
+          </button>
+        )}
+
+        <div className="pointer-events-auto bg-obsidian-900/92 backdrop-blur-md border border-slate-800/90 rounded-xl px-3 py-2 text-[11px] space-y-1.5 shadow-xl">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold text-slate-300 text-[10px] uppercase tracking-wider">
+              Rota &amp; Kirlilik Göstergesi
+            </span>
+            {routingEngineLabel && (
+              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                <Navigation className="w-2.5 h-2.5" />
+                Cadde–Sokak
               </span>
             )}
           </div>
-        </button>
-      )}
-
-      {/* Harita Sol Alt Lejant */}
-      <div className="absolute bottom-3 left-3 z-[900] bg-obsidian-900/92 backdrop-blur-md border border-slate-800/90 rounded-xl px-3 py-2 text-[11px] space-y-1.5 shadow-xl pointer-events-auto">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-semibold text-slate-300 text-[10px] uppercase tracking-wider">
-            Rota &amp; Kirlilik Göstergesi
-          </span>
-          {routingEngineLabel && (
-            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-              <Navigation className="w-2.5 h-2.5" />
-              Cadde–Sokak
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="flex items-center gap-1.5 text-slate-300">
+              <span className="w-4 h-0.5 border-t-2 border-dashed border-orange-500" />
+              En Hızlı
             </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="flex items-center gap-1.5 text-slate-300">
-            <span className="w-4 h-0.5 border-t-2 border-dashed border-orange-500" />
-            En Hızlı
-          </span>
-          <span className="flex items-center gap-1.5 text-slate-300">
-            <span className="w-4 h-1 rounded-full bg-sky-400" />
-            Dengeli
-          </span>
-          <span className="flex items-center gap-1.5 text-slate-300">
-            <span className="w-4 h-1 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]" />
-            En Temiz
-          </span>
-        </div>
-        {showSegmentRisk && (
-          <div className="flex items-center gap-2 pt-1 border-t border-slate-800/80 text-[10px] text-slate-400">
-            <span>Sokak AQI:</span>
-            <span className="flex items-center gap-1">
-              <i className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-              İyi
+            <span className="flex items-center gap-1.5 text-slate-300">
+              <span className="w-4 h-1 rounded-full bg-sky-400" />
+              Dengeli
             </span>
-            <span className="flex items-center gap-1">
-              <i className="w-2 h-2 rounded-full bg-yellow-500 inline-block" />
-              Orta
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="w-2 h-2 rounded-full bg-orange-500 inline-block" />
-              Riskli
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="w-2 h-2 rounded-full bg-red-500 inline-block" />
-              Yüksek
+            <span className="flex items-center gap-1.5 text-slate-300">
+              <span className="w-4 h-1 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]" />
+              En Temiz
             </span>
           </div>
-        )}
+          {showSegmentRisk && (
+            <div className="flex items-center gap-2 pt-1 border-t border-slate-800/80 text-[10px] text-slate-400">
+              <span>Sokak AQI:</span>
+              <span className="flex items-center gap-1">
+                <i className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                İyi
+              </span>
+              <span className="flex items-center gap-1">
+                <i className="w-2 h-2 rounded-full bg-yellow-500 inline-block" />
+                Orta
+              </span>
+              <span className="flex items-center gap-1">
+                <i className="w-2 h-2 rounded-full bg-orange-500 inline-block" />
+                Riskli
+              </span>
+              <span className="flex items-center gap-1">
+                <i className="w-2 h-2 rounded-full bg-red-500 inline-block" />
+                Yüksek
+              </span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

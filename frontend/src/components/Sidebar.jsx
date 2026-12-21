@@ -97,7 +97,7 @@ export default function Sidebar({
     <aside
       className={`w-full lg:w-[345px] xl:w-[365px] lg:shrink-0 bg-obsidian-900/95 lg:border-r border-slate-800/90 flex-col overflow-y-auto ${className}`}
     >
-      <div className="p-4 space-y-5">
+      <div className="p-4 pb-20 lg:pb-4 space-y-5">
         {/* Rota Noktaları */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
