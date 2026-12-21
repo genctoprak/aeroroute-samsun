@@ -3,7 +3,10 @@ import {
   AlertTriangle,
   Compass,
   Droplets,
+  HeartPulse,
+  Map as MapIcon,
   RefreshCw,
+  SlidersHorizontal,
   Thermometer,
   Wind,
 } from 'lucide-react';
@@ -62,6 +65,7 @@ export default function App() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [mobileTab, setMobileTab] = useState('map');
 
   // Başlangıçta popüler Samsun noktalarını yükle
   useEffect(() => {
@@ -213,19 +217,27 @@ export default function App() {
   };
 
   const activeRoute = routes.find((r) => r.id === selectedRouteId) || routes[2] || routes[0];
+  const cleanestRoute = routes.find((r) => r.id === 'cleanest') || routes[routes.length - 1];
+
+  const handleSidebarPickToggle = (targetMode) => {
+    setPickMode(targetMode);
+    if (targetMode) {
+      setMobileTab('map');
+    }
+  };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-obsidian-950 text-slate-100 flex flex-col">
+    <div className="h-[100dvh] w-screen overflow-hidden bg-obsidian-950 text-slate-100 flex flex-col">
       {/* Üst Başlık & Canlı Samsun Telemetri Çubuğu */}
-      <header className="h-14 shrink-0 bg-obsidian-900/95 border-b border-slate-800/90 px-4 flex items-center justify-between gap-4 z-20">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="h-14 shrink-0 bg-obsidian-900/95 border-b border-slate-800/90 px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 z-20">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/25 to-sky-500/20 border border-emerald-500/40 flex items-center justify-center shadow-glowEmerald shrink-0">
             <Wind className="w-5 h-5 text-emerald-400" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
-                AeroRoute <span className="text-emerald-400">Samsun</span>
+                Temiz Rota <span className="text-emerald-400">55</span>
               </h1>
               <span className="hidden md:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
                 Sağlıklı &amp; Düşük Maruziyetli Rota
@@ -240,26 +252,33 @@ export default function App() {
         {/* Canlı Samsun Meteoroloji & Veri Kaynağı */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {weatherSummary && (
-            <div className="hidden xl:flex items-center gap-3 px-3 py-1.5 rounded-xl bg-obsidian-950 border border-slate-800 text-xs">
-              <span className="flex items-center gap-1 text-slate-300">
-                <Thermometer className="w-3.5 h-3.5 text-amber-400" />
-                <strong>{weatherSummary.temperature}°C</strong>
-              </span>
-              <span className="text-slate-700">|</span>
-              <span className="flex items-center gap-1 text-slate-300">
-                <Compass className="w-3.5 h-3.5 text-sky-400" />
-                <strong>{weatherSummary.wind_speed} km/s</strong> ({weatherSummary.wind_direction_label})
-              </span>
-              <span className="text-slate-700">|</span>
-              <span className="flex items-center gap-1 text-slate-300">
-                <Droplets className="w-3.5 h-3.5 text-indigo-400" />
-                %{weatherSummary.humidity}
-              </span>
-              <span className="text-slate-700">|</span>
-              <span className="text-emerald-300 font-semibold">
-                Ort. AQI {weatherSummary.avg_aqi}
-              </span>
-            </div>
+            <>
+              <div className="flex xl:hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-obsidian-950 border border-slate-800 text-[11px]">
+                <span className="text-slate-200 font-semibold">{weatherSummary.temperature}°C</span>
+                <span className="text-slate-700">•</span>
+                <span className="text-emerald-300 font-bold">AQI {weatherSummary.avg_aqi}</span>
+              </div>
+              <div className="hidden xl:flex items-center gap-3 px-3 py-1.5 rounded-xl bg-obsidian-950 border border-slate-800 text-xs">
+                <span className="flex items-center gap-1 text-slate-300">
+                  <Thermometer className="w-3.5 h-3.5 text-amber-400" />
+                  <strong>{weatherSummary.temperature}°C</strong>
+                </span>
+                <span className="text-slate-700">|</span>
+                <span className="flex items-center gap-1 text-slate-300">
+                  <Compass className="w-3.5 h-3.5 text-sky-400" />
+                  <strong>{weatherSummary.wind_speed} km/s</strong> ({weatherSummary.wind_direction_label})
+                </span>
+                <span className="text-slate-700">|</span>
+                <span className="flex items-center gap-1 text-slate-300">
+                  <Droplets className="w-3.5 h-3.5 text-indigo-400" />
+                  %{weatherSummary.humidity}
+                </span>
+                <span className="text-slate-700">|</span>
+                <span className="text-emerald-300 font-semibold">
+                  Ort. AQI {weatherSummary.avg_aqi}
+                </span>
+              </div>
+            </>
           )}
 
           {dataSource && (
@@ -289,7 +308,7 @@ export default function App() {
 
       {/* Hata Bildirimi */}
       {error && (
-        <div className="bg-rose-950/80 border-b border-rose-500/50 px-4 py-2 text-xs text-rose-200 flex items-center justify-between">
+        <div className="bg-rose-950/80 border-b border-rose-500/50 px-4 py-2 text-xs text-rose-200 flex items-center justify-between shrink-0">
           <span className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-400" />
             {error}
@@ -307,9 +326,10 @@ export default function App() {
         </div>
       )}
 
-      {/* Ana Gövde: Sol Panel + (Orta Harita + Alt Sağlık Karnesi) */}
+      {/* Ana Gövde: Masaüstünde Sol Panel + (Harita & Karne), Mobilde Sekmeli Tam Ekran */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
         <Sidebar
+          className={mobileTab === 'controls' ? 'flex flex-1 min-h-0 lg:flex-none' : 'hidden lg:flex'}
           landmarks={landmarks}
           startPoint={startPoint}
           endPoint={endPoint}
@@ -317,7 +337,7 @@ export default function App() {
           onSelectEndLandmark={handleSelectEndLandmark}
           onSwapPoints={handleSwapPoints}
           pickMode={pickMode}
-          onTogglePickMode={setPickMode}
+          onTogglePickMode={handleSidebarPickToggle}
           mode={mode}
           onChangeMode={setMode}
           profile={profile}
@@ -330,12 +350,23 @@ export default function App() {
           onToggleStations={() => setShowStations((v) => !v)}
           showSegmentRisk={showSegmentRisk}
           onToggleSegmentRisk={() => setShowSegmentRisk((v) => !v)}
+          onShowMap={() => setMobileTab('map')}
           loading={loading}
         />
 
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-y-auto lg:overflow-hidden">
+        <main
+          className={`${
+            mobileTab === 'controls' ? 'hidden lg:flex' : 'flex'
+          } flex-1 flex-col min-w-0 min-h-0 overflow-hidden`}
+        >
           {/* Orta Alan: İnteraktif Koyu Harita */}
-          <div className="flex-1 min-h-[340px] relative">
+          <div
+            className={`${
+              mobileTab === 'map'
+                ? 'flex flex-1 min-h-0 h-full'
+                : 'hidden lg:flex lg:flex-1 lg:min-h-[340px]'
+            } relative`}
+          >
             <MapView
               stations={stations}
               trafficSegments={trafficSegments}
@@ -352,11 +383,19 @@ export default function App() {
               showStations={showStations}
               showSegmentRisk={showSegmentRisk}
               routingEngineLabel={routingEngineLabel}
+              isVisible={mobileTab === 'map'}
+              onOpenReport={() => setMobileTab('report')}
             />
           </div>
 
           {/* Alt Analiz Paneli: Karşılaştırmalı Sağlık Karnesi + Kilometre Profili */}
-          <section className="shrink-0 bg-obsidian-900/95 border-t border-slate-800/90 p-3.5 space-y-3 max-h-[46vh] overflow-y-auto">
+          <section
+            className={`${
+              mobileTab === 'report'
+                ? 'flex-1 min-h-0 overflow-y-auto'
+                : 'hidden lg:block lg:shrink-0 lg:max-h-[46vh] lg:overflow-y-auto'
+            } bg-obsidian-900/95 border-t border-slate-800/90 p-3.5 space-y-3`}
+          >
             <div className="grid grid-cols-1 2xl:grid-cols-12 gap-3 items-stretch">
               <div className="2xl:col-span-8">
                 <ComparisonCards
@@ -372,6 +411,55 @@ export default function App() {
           </section>
         </main>
       </div>
+
+      {/* Mobil Alt Gezinme Çubuğu (Yalnızca <1024px ekranlarda görünür) */}
+      <nav className="lg:hidden shrink-0 bg-obsidian-900/98 border-t border-slate-800/90 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] z-30">
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMobileTab('map')}
+            className={`py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 transition border ${
+              mobileTab === 'map'
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <MapIcon className="w-4 h-4" />
+            <span className="text-[11px] font-bold">Harita</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileTab('controls')}
+            className={`py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 transition border ${
+              mobileTab === 'controls'
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            <span className="text-[11px] font-bold">Rota &amp; Ayarlar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileTab('report')}
+            className={`relative py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 transition border ${
+              mobileTab === 'report'
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <HeartPulse className="w-4 h-4" />
+            <span className="text-[11px] font-bold">Sağlık Karnesi</span>
+            {cleanestRoute?.exposure_reduction_pct > 0 && (
+              <span className="absolute top-1 right-2 text-[9px] font-extrabold px-1.5 py-0.2 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">
+                -%{Math.round(cleanestRoute.exposure_reduction_pct)}
+              </span>
+            )}
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

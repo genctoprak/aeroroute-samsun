@@ -67,6 +67,7 @@ const SCENARIO_BUTTONS = [
 ];
 
 export default function Sidebar({
+  className = '',
   landmarks,
   startPoint,
   endPoint,
@@ -87,12 +88,15 @@ export default function Sidebar({
   onToggleStations,
   showSegmentRisk,
   onToggleSegmentRisk,
+  onShowMap,
   loading,
 }) {
   const isScenarioMode = scenario !== 'live';
 
   return (
-    <aside className="w-full lg:w-[345px] xl:w-[365px] shrink-0 bg-obsidian-900/95 border-r border-slate-800/90 flex flex-col overflow-y-auto">
+    <aside
+      className={`w-full lg:w-[345px] xl:w-[365px] lg:shrink-0 bg-obsidian-900/95 lg:border-r border-slate-800/90 flex-col overflow-y-auto ${className}`}
+    >
       <div className="p-4 space-y-5">
         {/* Rota Noktaları */}
         <section className="space-y-3">
@@ -389,6 +393,17 @@ export default function Sidebar({
             />
           </div>
         </section>
+
+        {onShowMap && (
+          <button
+            type="button"
+            onClick={onShowMap}
+            className="lg:hidden w-full py-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 text-xs font-extrabold flex items-center justify-center gap-2 shadow-glowEmerald transition"
+          >
+            <Navigation className="w-4 h-4 text-emerald-300" />
+            Rotaları Haritada Gör
+          </button>
+        )}
 
         {loading && (
           <div className="flex items-center gap-2 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">

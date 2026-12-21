@@ -1,5 +1,5 @@
 """
-AeroRoute Samsun — Canlı Hava Kalitesi, Meteoroloji ve Hibrit Veri Sağlayıcı.
+Temiz Rota 55 — Canlı Hava Kalitesi, Meteoroloji ve Hibrit Veri Sağlayıcı.
 
 Open-Meteo Air Quality & Weather API'lerine (ücretsiz, anahtarsız) bağlanır.
 Bağlantı sağlanamadığında veya senaryo testi seçildiğinde Samsun'un resmi

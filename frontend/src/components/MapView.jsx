@@ -92,6 +92,36 @@ function createStationIcon(station) {
   });
 }
 
+function MapResizer({ isVisible }) {
+  const map = useMap();
+
+  useEffect(() => {
+    const container = map.getContainer();
+    const triggerResize = () => {
+      map.invalidateSize({ animate: false });
+    };
+
+    const raf = requestAnimationFrame(triggerResize);
+    const t1 = setTimeout(triggerResize, 120);
+    const t2 = setTimeout(triggerResize, 350);
+
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      observer = new ResizeObserver(triggerResize);
+      observer.observe(container);
+    }
+
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t1);
+      clearTimeout(t2);
+      if (observer) observer.disconnect();
+    };
+  }, [map, isVisible]);
+
+  return null;
+}
+
 function MapBoundsFitter({ routes, startPoint, endPoint }) {
   const map = useMap();
   const prevKeyRef = useRef('');
@@ -156,6 +186,8 @@ export default function MapView({
   showStations,
   showSegmentRisk,
   routingEngineLabel,
+  isVisible = true,
+  onOpenReport,
 }) {
   const startIcon = useMemo(() => createEndpointIcon('A', '#10b981', 'rgba(16,185,129,0.8)'), []);
   const endIcon = useMemo(() => createEndpointIcon('B', '#f43f5e', 'rgba(244,63,94,0.8)'), []);
@@ -198,9 +230,10 @@ export default function MapView({
   };
 
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) || routes[2] || routes[0];
+  const cleanestRoute = routes.find((r) => r.id === 'cleanest') || routes[routes.length - 1];
 
   return (
-    <div className={`relative flex-1 min-h-[380px] h-full w-full ${pickMode ? 'cursor-crosshair' : ''}`}>
+    <div className={`relative flex-1 min-h-[260px] h-full w-full ${pickMode ? 'cursor-crosshair' : ''}`}>
       <MapContainer
         center={SAMSUN_CENTER}
         zoom={12}
@@ -214,6 +247,7 @@ export default function MapView({
           maxZoom={19}
         />
 
+        <MapResizer isVisible={isVisible} />
         <MapBoundsFitter routes={routes} startPoint={startPoint} endPoint={endPoint} />
         <MapClickHandler
           pickMode={pickMode}
@@ -498,22 +532,22 @@ export default function MapView({
       </MapContainer>
 
       {/* Üst Yüzen Etkileşimli Haritadan Seçim Araç Çubuğu (Fare & Dokunmatik) */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] flex flex-col items-center gap-1.5 max-w-[94%]">
-        <div className="flex flex-wrap items-center justify-center gap-1.5 bg-obsidian-900/95 border border-slate-700/90 shadow-2xl px-2.5 py-1.5 rounded-2xl backdrop-blur-md">
+      <div className="absolute top-2.5 left-12 right-2.5 lg:left-1/2 lg:right-auto lg:-translate-x-1/2 z-[1000] flex flex-col items-center gap-1.5 lg:max-w-[94%] pointer-events-none">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 bg-obsidian-900/95 border border-slate-700/90 shadow-2xl px-2 sm:px-2.5 py-1.5 rounded-2xl backdrop-blur-md">
           <button
             type="button"
             onClick={() => {
               setClickedSpot(null);
               onSetPickMode(pickMode === 'start' ? null : 'start');
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition border ${
               pickMode === 'start'
                 ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-glowEmerald'
                 : 'bg-obsidian-950/90 border-slate-700/80 text-slate-200 hover:border-emerald-500/60'
             }`}
           >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-            Başlangıç (A) Seç
+            Başlangıç (A)
           </button>
 
           <button
@@ -522,14 +556,14 @@ export default function MapView({
               setClickedSpot(null);
               onSetPickMode(pickMode === 'end' ? null : 'end');
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition border ${
               pickMode === 'end'
                 ? 'bg-rose-500/25 border-rose-400 text-rose-200'
                 : 'bg-obsidian-950/90 border-slate-700/80 text-slate-200 hover:border-rose-500/60'
             }`}
           >
             <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-            Varış (B) Seç
+            Varış (B)
           </button>
 
           {pickMode ? (
@@ -550,14 +584,37 @@ export default function MapView({
         </div>
 
         {pickMode && (
-          <div className="flex items-center gap-2 bg-emerald-950/90 border border-emerald-500/60 text-emerald-100 px-3.5 py-1 rounded-full text-[11px] font-medium shadow-lg backdrop-blur-md">
-            <Crosshair className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+          <div className="pointer-events-auto flex items-center gap-2 bg-emerald-950/90 border border-emerald-500/60 text-emerald-100 px-3 py-1 rounded-full text-[11px] font-medium shadow-lg backdrop-blur-md text-center">
+            <Crosshair className="w-3.5 h-3.5 text-emerald-400 animate-pulse shrink-0" />
             {pickMode === 'start'
               ? 'Başlangıç (A) için haritada bir cadde/sokak seçin (ardından otomatik B seçilir)'
               : 'Varış (B) için haritada bir cadde/sokak seçin'}
           </div>
         )}
       </div>
+
+      {/* Mobil Harita Alt Özet Kartı (Tek dokunuşla Sağlık Karnesine geçiş) */}
+      {cleanestRoute && onOpenReport && (
+        <button
+          type="button"
+          onClick={onOpenReport}
+          className="lg:hidden absolute bottom-16 right-2.5 z-[900] bg-obsidian-900/95 border border-emerald-500/50 rounded-xl px-3 py-2 shadow-xl backdrop-blur-md text-left active:scale-95 transition"
+        >
+          <div className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
+            En Temiz Rota
+          </div>
+          <div className="text-xs font-extrabold text-white flex items-center gap-1.5 mt-0.5">
+            <span>{cleanestRoute.distance_km} km</span>
+            <span className="text-slate-600">•</span>
+            <span>{cleanestRoute.duration_min} dk</span>
+            {cleanestRoute.exposure_reduction_pct > 0 && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                -%{cleanestRoute.exposure_reduction_pct}
+              </span>
+            )}
+          </div>
+        </button>
+      )}
 
       {/* Harita Sol Alt Lejant */}
       <div className="absolute bottom-3 left-3 z-[900] bg-obsidian-900/92 backdrop-blur-md border border-slate-800/90 rounded-xl px-3 py-2 text-[11px] space-y-1.5 shadow-xl pointer-events-auto">

@@ -1,5 +1,5 @@
 """
-AeroRoute Samsun — FastAPI Backend Uygulaması.
+Temiz Rota 55 — FastAPI Backend Uygulaması.
 
 Endpoints:
   GET  /api/health           — Servis sağlık durumu
@@ -22,7 +22,7 @@ from graph_engine import HEALTH_PROFILES, SAMSUN_LANDMARKS, SamsunGraphEngine
 from street_router import RealStreetRouter
 
 app = FastAPI(
-    title="AeroRoute Samsun API",
+    title="Temiz Rota 55 API",
     description="Samsun için Gerçek Zamanlı Hava Kalitesi, Trafik, Eğim ve Rüzgâr Destekli Cadde–Sokak Sağlıklı Rota Motoru",
     version="2.0.0",
 )
@@ -54,7 +54,7 @@ class RouteRequest(BaseModel):
 async def health_check():
     return {
         "status": "ok",
-        "service": "AeroRoute Samsun",
+        "service": "Temiz Rota 55",
         "version": "2.0.0",
         "routing": "OSM Street-by-Street + Samsun Macro Graph Fallback",
         "nodes": graph_engine.graph.number_of_nodes(),

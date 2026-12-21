@@ -1,5 +1,5 @@
 """
-AeroRoute Samsun — Graf Tabanlı Sağlıklı Rota ve Maruziyet Hesaplama Motoru.
+Temiz Rota 55 — Graf Tabanlı Sağlıklı Rota ve Maruziyet Hesaplama Motoru.
 
 Samsun (Kurupelit / OMÜ -> Atakum -> İlkadım -> Canik -> Tekkeköy) gerçek
 coğrafi koordinatlı çok koridorlu yol ağı grafı, Ters Mesafe Ağırlıklı

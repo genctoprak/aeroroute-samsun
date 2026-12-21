@@ -1,5 +1,5 @@
 """
-AeroRoute Samsun — Yerel Gerçek OpenStreetMap Cadde–Sokak Rota Motoru.
+Temiz Rota 55 — Yerel Gerçek OpenStreetMap Cadde–Sokak Rota Motoru.
 
 Samsun (Kurupelit/OMÜ – Atakum – İlkadım – Canik – Tekkeköy) bölgesinin
 gerçek OpenStreetMap cadde, sokak, kaldırım ve sahil bisiklet yolu ağını
