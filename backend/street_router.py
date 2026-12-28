@@ -680,6 +680,8 @@ class RealStreetRouter:
                 bal_edges = unpen_bal
             else:
                 bal_edges = clean_edges
+        if total_load(bal_edges) < total_load(clean_edges):
+            clean_edges = bal_edges
 
         r_fast = self._build_route_payload(
             "fastest", "En Hızlı Rota", "Klasik cadde/bulvar navigasyonu", "#f97316", True,
