@@ -280,8 +280,8 @@ class RealStreetRouter:
 
         # 4) Bilimsel maliyet fonksiyonu C_e
         slope_norm = uphill_pct / 8.0
-        # En Hızlı: saf geçiş süresi (ana bulvarlarda direktlik avantajıyla)
-        fast_cost = travel_time_s * np.where(tcode >= 3, 0.92, np.where(tcode == 2, 0.97, 1.04))
+        # En Hızlı: saf geçiş süresi T_e (en kısa süreli gerçek sokak rotası garantisi)
+        fast_cost = travel_time_s.copy()
 
         bal_mult = np.maximum(
             0.30,
@@ -614,7 +614,7 @@ class RealStreetRouter:
 
         # Admissible A* heuristic alt sınırı (saniye / metre)
         max_mps = (20.5 if mode == "bike" else 5.6) / 3.6
-        h_fast = 0.85 / max_mps
+        h_fast = 0.99 / max_mps
         h_bal = 0.45 / max_mps
         h_clean = 0.30 / max_mps
 
@@ -658,19 +658,28 @@ class RealStreetRouter:
             if alt_clean:
                 clean_edges = alt_clean
 
-        # Solunan yük tutarlılığı (temiz <= dengeli <= hızlı)
+        # Süre ve solunan yük tutarlılığı:
+        # 1) En Hızlı rota hiçbir zaman diğer adaylardan daha yavaş olamaz (min duration).
+        # 2) En Temiz rota her zaman en düşük solunan kirletici yüküne sahiptir (min load).
+        # 3) Dengeli rota ikisi arasında kalır (yükü En Hızlı'dan yüksekse cezasız Dengeli'ye döner).
         def total_load(el: List[int]) -> float:
             return float(np.sum(metrics["inhaled_total_ug"][el])) if el else 0.0
 
         def total_dur(el: List[int]) -> float:
             return float(np.sum(metrics["travel_time_s"][el])) if el else 0.0
 
-        if total_load(bal_edges) < total_load(clean_edges):
-            bal_edges, clean_edges = clean_edges, bal_edges
-        if total_load(bal_edges) > total_load(fast_edges) and total_dur(bal_edges) <= total_dur(fast_edges) * 1.18:
-            fast_edges, bal_edges = bal_edges, fast_edges
-        if total_load(fast_edges) < total_load(clean_edges):
-            fast_edges, clean_edges = clean_edges, fast_edges
+        candidates = [fast_edges, bal_edges, clean_edges]
+        fast_edges = min(candidates, key=total_dur)
+        clean_edges = min(candidates, key=total_load)
+        remaining = [c for c in candidates if c is not fast_edges and c is not clean_edges]
+        if remaining:
+            bal_edges = remaining[0]
+        if total_load(bal_edges) > total_load(fast_edges):
+            unpen_bal = self._astar_path(start_idx, end_idx, metrics["balanced_cost"], h_bal)
+            if unpen_bal and total_load(unpen_bal) <= total_load(fast_edges):
+                bal_edges = unpen_bal
+            else:
+                bal_edges = clean_edges
 
         r_fast = self._build_route_payload(
             "fastest", "En Hızlı Rota", "Klasik cadde/bulvar navigasyonu", "#f97316", True,
