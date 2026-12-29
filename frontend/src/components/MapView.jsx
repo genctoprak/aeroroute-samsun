@@ -10,7 +10,7 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet';
-import { Crosshair, Hand, MapPin, Navigation, X } from 'lucide-react';
+import { AlertTriangle, Crosshair, Hand, MapPin, Navigation, X } from 'lucide-react';
 
 const SAMSUN_CENTER = [41.314, 36.305];
 
@@ -181,7 +181,10 @@ export default function MapView({
   pickMode,
   onSetPickMode,
   onMapPick,
-  onResolveLabel,
+  onResolvePoint,
+  locationWarning,
+  onWarnLocation,
+  onClearLocationWarning,
   showTraffic,
   showStations,
   showSegmentRisk,
@@ -207,26 +210,33 @@ export default function MapView({
     setClickedSpot({
       lat,
       lon,
-      label: 'Konum çözümleniyor...',
+      label: 'Konum kontrol ediliyor...',
+      valid: null,
+      reason: '',
     });
-    const resolved = await onResolveLabel(lat, lon);
+    const res = await onResolvePoint(lat, lon);
+    if (!res.valid) {
+      setClickedSpot(null);
+      if (onWarnLocation) onWarnLocation(res.reason);
+      return;
+    }
     setClickedSpot((prev) =>
       prev && Math.abs(prev.lat - lat) < 1e-6 && Math.abs(prev.lon - lon) < 1e-6
-        ? { ...prev, label: resolved }
+        ? { ...prev, label: res.label, valid: true, reason: '' }
         : prev
     );
   };
 
-  const handleDirectPick = (which, lat, lon) => {
+  const handleDirectPick = async (which, lat, lon) => {
     setClickedSpot(null);
-    onMapPick(which, lat, lon, which === 'start' ? 'end' : null);
+    await onMapPick(which, lat, lon, which === 'start' ? 'end' : null);
   };
 
-  const handleChooseFromPopup = (which) => {
-    if (!clickedSpot) return;
-    const { lat, lon, label } = clickedSpot;
+  const handleChooseFromPopup = async (which) => {
+    if (!clickedSpot || clickedSpot.valid === false) return;
+    const { lat, lon, label, valid } = clickedSpot;
     setClickedSpot(null);
-    onMapPick(which, lat, lon, null, label);
+    await onMapPick(which, lat, lon, null, valid ? { valid: true, label } : null);
   };
 
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) || routes[2] || routes[0];
@@ -420,7 +430,7 @@ export default function MapView({
                     <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-1.5">
                       <div className="text-[10px] text-slate-400">Rüzgâr</div>
                       <div className="font-bold text-sky-300">
-                        {st.wind_speed} km/s ({st.wind_direction_label})
+                        {st.wind_speed} km/sa ({st.wind_direction_label})
                       </div>
                     </div>
                   </div>
@@ -495,9 +505,13 @@ export default function MapView({
             icon={startIcon}
             draggable={true}
             eventHandlers={{
-              dragend: (e) => {
-                const pos = e.target.getLatLng();
-                onMapPick('start', pos.lat, pos.lng, null);
+              dragend: async (e) => {
+                const marker = e.target;
+                const pos = marker.getLatLng();
+                const ok = await onMapPick('start', pos.lat, pos.lng, null);
+                if (!ok) {
+                  marker.setLatLng([startPoint.lat, startPoint.lon]);
+                }
               },
             }}
           >
@@ -515,9 +529,13 @@ export default function MapView({
             icon={endIcon}
             draggable={true}
             eventHandlers={{
-              dragend: (e) => {
-                const pos = e.target.getLatLng();
-                onMapPick('end', pos.lat, pos.lng, null);
+              dragend: async (e) => {
+                const marker = e.target;
+                const pos = marker.getLatLng();
+                const ok = await onMapPick('end', pos.lat, pos.lng, null);
+                if (!ok) {
+                  marker.setLatLng([endPoint.lat, endPoint.lon]);
+                }
               },
             }}
           >
@@ -589,6 +607,23 @@ export default function MapView({
             {pickMode === 'start'
               ? 'Başlangıç (A) için haritada bir cadde/sokak seçin (ardından otomatik B seçilir)'
               : 'Varış (B) için haritada bir cadde/sokak seçin'}
+          </div>
+        )}
+
+        {locationWarning && (
+          <div className="pointer-events-auto flex items-center gap-2 bg-rose-950/95 border border-rose-500/70 text-rose-100 px-3.5 py-2 rounded-xl text-xs font-medium shadow-2xl backdrop-blur-md max-w-md">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span className="leading-snug">{locationWarning}</span>
+            {onClearLocationWarning && (
+              <button
+                type="button"
+                onClick={onClearLocationWarning}
+                className="p-0.5 rounded hover:bg-rose-900/80 text-rose-200 shrink-0"
+                title="Kapat"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         )}
       </div>

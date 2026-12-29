@@ -55,7 +55,7 @@ const SCENARIO_BUTTONS = [
   {
     id: 'ne_wind',
     label: 'KD Poyraz',
-    sub: '28 km/s sahil',
+    sub: '28 km/sa sahil',
     icon: Wind,
   },
   {
@@ -82,6 +82,7 @@ export default function Sidebar({
   onChangeProfile,
   scenario,
   onChangeScenario,
+  isLive = false,
   showTraffic,
   onToggleTraffic,
   showStations,
@@ -300,10 +301,12 @@ export default function Sidebar({
               className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                 isScenarioMode
                   ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                  : isLive
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
               }`}
             >
-              {isScenarioMode ? 'Simülasyon' : 'Canlı'}
+              {isScenarioMode ? 'Simülasyon' : isLive ? 'Canlı' : 'Referans Veri'}
             </span>
           </div>
 
@@ -333,6 +336,12 @@ export default function Sidebar({
               Senaryo Testi
             </button>
           </div>
+
+          {!isScenarioMode && !isLive && (
+            <p className="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 leading-snug">
+              Open-Meteo canlı akışına şu an ulaşılamıyor; sistem <strong>Referans Veri</strong> (Samsun hibrit modeli) ile çalışıyor.
+            </p>
+          )}
 
           {isScenarioMode && (
             <div className="grid grid-cols-3 gap-1.5">

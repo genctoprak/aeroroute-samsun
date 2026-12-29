@@ -733,10 +733,43 @@ class RealStreetRouter:
             "routes": [r_fast, r_bal, r_clean],
         }
 
+    def validate_point(self, lat: float, lon: float, max_snap_m: float = 400.0) -> Tuple[bool, float, str]:
+        """Noktanın Samsun çalışma sahası (Kurupelit–Tekkeköy) ve kara/sokak ağı içinde olduğunu doğrular."""
+        in_bbox = (41.198 <= lat <= 41.388) and (36.178 <= lon <= 36.482)
+        if self.loaded:
+            _, snap_dist_m = self._snap_node(lat, lon)
+        else:
+            _, snap_dist_m = self.graph_engine.find_nearest_node(lat, lon)
+        if not in_bbox:
+            return (
+                False,
+                snap_dist_m,
+                "Seçilen nokta Samsun çalışma sahası (Kurupelit–Tekkeköy) dışında. Lütfen Samsun içi bir cadde veya sokak seçin.",
+            )
+        if snap_dist_m > max_snap_m:
+            return (
+                False,
+                snap_dist_m,
+                f"Seçilen nokta deniz üzerinde veya Samsun sokak ağına çok uzak (en yakın sokak {int(round(snap_dist_m))} m). Lütfen kara üzerinde bir sokak seçin.",
+            )
+        return True, snap_dist_m, ""
+
     async def reverse_geocode(self, lat: float, lon: float) -> Dict[str, Any]:
         """Haritada tıklanan/sürüklenen koordinatın gerçek cadde/sokak adını yerel OSM ağından anında (<1 ms) döner."""
+        valid, snap_dist_m, reason = self.validate_point(lat, lon)
         sn_id, _ = self.graph_engine.find_nearest_node(lat, lon)
         district = self.graph_engine.graph.nodes[sn_id]["district"]
+
+        if not valid:
+            return {
+                "lat": lat,
+                "lon": lon,
+                "label": "Samsun sokak ağı dışı",
+                "district": district,
+                "valid": False,
+                "snap_dist_m": round(snap_dist_m, 1),
+                "reason": reason,
+            }
 
         if self.loaded:
             n_idx, _ = self._snap_node(lat, lon)
@@ -748,10 +781,26 @@ class RealStreetRouter:
                         st_name = self.node_street_name[nb]
                         break
             if st_name:
-                return {"lat": lat, "lon": lon, "label": f"{st_name}, {district}", "district": district}
+                return {
+                    "lat": lat,
+                    "lon": lon,
+                    "label": f"{st_name}, {district}",
+                    "district": district,
+                    "valid": True,
+                    "snap_dist_m": round(snap_dist_m, 1),
+                    "reason": "",
+                }
 
         sn_name = self.graph_engine.graph.nodes[sn_id]["name"]
-        return {"lat": lat, "lon": lon, "label": f"{sn_name} Yakını ({district})", "district": district}
+        return {
+            "lat": lat,
+            "lon": lon,
+            "label": f"{sn_name} Yakını ({district})",
+            "district": district,
+            "valid": True,
+            "snap_dist_m": round(snap_dist_m, 1),
+            "reason": "",
+        }
 
     async def get_street_traffic_layer(self, env_data: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Gerçek OSM sokak geometrili ana arter & sahil trafik yoğunluğu katmanını yerel graf üzerinden döner."""

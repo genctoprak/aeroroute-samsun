@@ -52,6 +52,7 @@ export default function App() {
   const [stations, setStations] = useState([]);
   const [weatherSummary, setWeatherSummary] = useState(null);
   const [dataSource, setDataSource] = useState('');
+  const [isLive, setIsLive] = useState(false);
   const [trafficSegments, setTrafficSegments] = useState([]);
 
   const [routes, setRoutes] = useState([]);
@@ -65,6 +66,7 @@ export default function App() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [locationWarning, setLocationWarning] = useState(null);
   const [mobileTab, setMobileTab] = useState('map');
 
   // Başlangıçta popüler Samsun noktalarını yükle
@@ -94,6 +96,7 @@ export default function App() {
       setStations(wData.stations || []);
       setWeatherSummary(wData.samsun_summary || null);
       setDataSource(wData.source || '');
+      setIsLive(Boolean(wData.is_live));
       setTrafficSegments(tData.segments || []);
       setError(null);
     } catch (err) {
@@ -167,26 +170,61 @@ export default function App() {
     setEndPoint(startPoint);
   };
 
-  const resolveCoordinateLabel = useCallback(async (lat, lon) => {
+  useEffect(() => {
+    if (!locationWarning) return undefined;
+    const t = setTimeout(() => setLocationWarning(null), 6500);
+    return () => clearTimeout(t);
+  }, [locationWarning]);
+
+  const resolveCoordinate = useCallback(async (lat, lon) => {
+    if (lat < 41.198 || lat > 41.388 || lon < 36.178 || lon > 36.482) {
+      return {
+        valid: false,
+        label: 'Samsun çalışma sahası dışı',
+        reason:
+          'Seçilen nokta Samsun çalışma sahası (Kurupelit–Tekkeköy) dışında. Lütfen Samsun içi bir cadde veya sokak seçin.',
+      };
+    }
     try {
       const res = await fetch(
         `${API_BASE}/api/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`
       );
       if (res.ok) {
         const data = await res.json();
-        if (data?.label) return data.label;
+        if (data?.valid === false) {
+          return {
+            valid: false,
+            label: data.label || 'Samsun sokak ağı dışı',
+            reason:
+              data.reason ||
+              'Seçilen nokta deniz üzerinde veya Samsun sokak ağı dışında. Lütfen kara üzerinde bir sokak seçin.',
+          };
+        }
+        if (data?.label) {
+          return { valid: true, label: data.label, reason: '' };
+        }
       }
     } catch {
-      // ignore fallback to coords
+      // fallback below
     }
-    return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    return { valid: true, label: `${lat.toFixed(4)}, ${lon.toFixed(4)}`, reason: '' };
   }, []);
 
-  const handleMapPick = async (which, lat, lon, nextPickMode = null, preResolvedLabel = null) => {
-    const initialName = preResolvedLabel || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+  const handleMapPick = async (which, lat, lon, nextPickMode = null, preResolved = null) => {
+    const info =
+      preResolved && typeof preResolved === 'object'
+        ? preResolved
+        : await resolveCoordinate(lat, lon);
+
+    if (!info.valid) {
+      setLocationWarning(info.reason);
+      return false;
+    }
+
+    setLocationWarning(null);
     const customPoint = {
       landmarkId: 'custom',
-      name: initialName,
+      name: info.label || `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
       lat,
       lon,
       isCustom: true,
@@ -197,23 +235,7 @@ export default function App() {
       setEndPoint(customPoint);
     }
     setPickMode(nextPickMode);
-
-    if (!preResolvedLabel) {
-      const resolved = await resolveCoordinateLabel(lat, lon);
-      if (which === 'start') {
-        setStartPoint((prev) =>
-          Math.abs(prev.lat - lat) < 1e-6 && Math.abs(prev.lon - lon) < 1e-6
-            ? { ...prev, name: resolved }
-            : prev
-        );
-      } else {
-        setEndPoint((prev) =>
-          Math.abs(prev.lat - lat) < 1e-6 && Math.abs(prev.lon - lon) < 1e-6
-            ? { ...prev, name: resolved }
-            : prev
-        );
-      }
-    }
+    return true;
   };
 
   const activeRoute = routes.find((r) => r.id === selectedRouteId) || routes[2] || routes[0];
@@ -266,7 +288,7 @@ export default function App() {
                 <span className="text-slate-700">|</span>
                 <span className="flex items-center gap-1 text-slate-300">
                   <Compass className="w-3.5 h-3.5 text-sky-400" />
-                  <strong>{weatherSummary.wind_speed} km/s</strong> ({weatherSummary.wind_direction_label})
+                  <strong>{weatherSummary.wind_speed} km/sa</strong> ({weatherSummary.wind_direction_label})
                 </span>
                 <span className="text-slate-700">|</span>
                 <span className="flex items-center gap-1 text-slate-300">
@@ -282,13 +304,21 @@ export default function App() {
           )}
 
           {dataSource && (
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700/80 text-[11px] text-slate-300">
+            <div
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] ${
+                scenario === 'live' && isLive
+                  ? 'bg-slate-900 border-slate-700/80 text-slate-300'
+                  : 'bg-amber-950/50 border-amber-500/40 text-amber-200'
+              }`}
+            >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  scenario === 'live' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                  scenario === 'live' && isLive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                 }`}
               />
-              <span className="truncate max-w-[190px]">{dataSource}</span>
+              <span className="truncate max-w-[210px]">
+                {scenario === 'live' && !isLive ? 'Referans Veri' : dataSource}
+              </span>
             </div>
           )}
 
@@ -393,6 +423,7 @@ export default function App() {
           onChangeProfile={setProfile}
           scenario={scenario}
           onChangeScenario={setScenario}
+          isLive={isLive}
           showTraffic={showTraffic}
           onToggleTraffic={() => setShowTraffic((v) => !v)}
           showStations={showStations}
@@ -427,7 +458,10 @@ export default function App() {
               pickMode={pickMode}
               onSetPickMode={setPickMode}
               onMapPick={handleMapPick}
-              onResolveLabel={resolveCoordinateLabel}
+              onResolvePoint={resolveCoordinate}
+              locationWarning={locationWarning}
+              onWarnLocation={setLocationWarning}
+              onClearLocationWarning={() => setLocationWarning(null)}
               showTraffic={showTraffic}
               showStations={showStations}
               showSegmentRisk={showSegmentRisk}

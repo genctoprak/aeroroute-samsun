@@ -103,7 +103,7 @@ SCENARIO_DEFINITIONS: Dict[str, Dict[str, Any]] = {
     "ne_wind": {
         "id": "ne_wind",
         "label": "Kuzeydoğu (Poyraz) Rüzgârı",
-        "description": "Karadeniz'den 28 km/s Poyraz: sahil hattı temiz, iç arterler rüzgâr altı",
+        "description": "Karadeniz'den 28 km/sa Poyraz: sahil hattı temiz, iç arterler rüzgâr altı",
         "traffic_multiplier": 1.05,
     },
     "inversion": {
@@ -171,7 +171,7 @@ class SamsunDataProvider:
             ssl_ctx = ssl.create_default_context()
             if hasattr(ssl, "VERIFY_X509_STRICT"):
                 ssl_ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
-            timeout = httpx.Timeout(8.0, connect=4.0)
+            timeout = httpx.Timeout(15.0, connect=8.0)
             async with httpx.AsyncClient(timeout=timeout, verify=ssl_ctx) as client:
                 aq_resp, weather_resp = await asyncio.gather(
                     client.get(aq_url),
@@ -310,7 +310,7 @@ class SamsunDataProvider:
             )
 
         return {
-            "source": "Samsun Hibrit Model (Çevrimdışı Fallback)",
+            "source": "Referans Veri (Samsun Hibrit Model)",
             "is_live": False,
             "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "stations": stations_out,
@@ -384,7 +384,8 @@ class SamsunDataProvider:
     async def get_environment_data(self, scenario: str = "live") -> Dict[str, Any]:
         """Önbellekli canlı veriyi alır ve istenirse senaryo uygular."""
         now = time.time()
-        if self._live_cache is None or (now - self._live_cache_ts) > self._cache_ttl:
+        effective_ttl = self._cache_ttl if (self._live_cache and self._live_cache.get("is_live")) else 45
+        if self._live_cache is None or (now - self._live_cache_ts) > effective_ttl:
             live = await self._fetch_open_meteo_live()
             if live is not None:
                 self._live_cache = live
