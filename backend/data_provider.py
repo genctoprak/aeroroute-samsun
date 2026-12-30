@@ -12,10 +12,13 @@ import asyncio
 import math
 import ssl
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 import httpx
+
+# Türkiye kalıcı saat dilimi (UTC+3) — UTC tabanlı bulut sunucularda (Render) 3 saatlik kaymayı önler
+TR_TZ = timezone(timedelta(hours=3))
 
 # Samsun Resmi Hava Kalitesi Ölçüm İstasyonları (gerçek coğrafi koordinatlar)
 SAMSUN_STATIONS: List[Dict[str, Any]] = [
@@ -259,13 +262,13 @@ class SamsunDataProvider:
         return {
             "source": "Open-Meteo Canlı API",
             "is_live": True,
-            "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "updated_at": datetime.now(TR_TZ).strftime("%Y-%m-%d %H:%M"),
             "stations": stations_out,
         }
 
     def _build_hybrid_fallback(self) -> Dict[str, Any]:
         """İnternet/API erişimi yoksa saate duyarlı gerçekçi Samsun hibrit verisi üretir."""
-        hour = datetime.now().hour
+        hour = datetime.now(TR_TZ).hour
         # Sabah (07-10) ve akşam (16-20) saatlerinde trafik/kirlilik doğal olarak artar
         diurnal_factor = 1.0 + 0.22 * math.exp(-((hour - 8.5) ** 2) / 4.0) + 0.28 * math.exp(
             -((hour - 18.0) ** 2) / 5.0
@@ -312,7 +315,7 @@ class SamsunDataProvider:
         return {
             "source": "Referans Veri (Samsun Hibrit Model)",
             "is_live": False,
-            "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "updated_at": datetime.now(TR_TZ).strftime("%Y-%m-%d %H:%M"),
             "stations": stations_out,
         }
 
@@ -374,7 +377,7 @@ class SamsunDataProvider:
         return {
             "source": f"Senaryo Simülasyonu — {sc_meta['label']}",
             "is_live": False,
-            "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "updated_at": datetime.now(TR_TZ).strftime("%Y-%m-%d %H:%M"),
             "scenario": scenario,
             "scenario_label": sc_meta["label"],
             "traffic_multiplier": sc_meta["traffic_multiplier"],
